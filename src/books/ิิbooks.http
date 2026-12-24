@@ -1,0 +1,33 @@
+@baseUrl = http://localhost:3000/v1/books
+ 
+### แสดงรายการ
+GET {{baseUrl}}?page=1&limit=5
+### ค้นหาจากชื่อเรื่องหรือชื่อผู้แต่ง
+GET {{baseUrl}}/search?q=สถาปัตยกรรม
+ 
+### เพิ่มหนังสือใหม่
+# @name createBook
+POST {{baseUrl}}
+Content-Type: application/json
+ 
+{
+  "title": "สถาปัตยกรรมระบบฝั่งเซิร์ฟเวอร์",
+  "author": "อรรถวิท ชังคมานนท์",
+  "category": "programming",
+  "price": 450,
+  "year": 2569,
+  "isbn": "9780000000001",
+  "stock": 2
+}
+
+### อ่านกลับก่อนและหลังเริ่ม NestJS ใหม่
+GET {{baseUrl}}/{{createBook.response.body.$.id}}
+ 
+### แก้ไขบางเขตข้อมูล
+PATCH {{baseUrl}}/{{createBook.response.body.$.id}}
+Content-Type: application/json
+ 
+{ "price": 460, "stock": 3 }
+ 
+### ลบหลังทดสอบการคงอยู่ของข้อมูล
+DELETE {{baseUrl}}/{{createBook.response.body.$.id}}

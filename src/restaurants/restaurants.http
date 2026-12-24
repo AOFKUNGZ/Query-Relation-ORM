@@ -1,0 +1,43 @@
+@baseUrl = http://localhost:3000/v1/restaurants
+ 
+### หน้าแรก
+GET {{baseUrl}}?page=1&limit=20
+ 
+### คัดกรองตามจังหวัด
+GET {{baseUrl}}?province=เชียงใหม่&page=1&limit=20
+ 
+### คัดกรองตามประเภทอาหาร
+GET {{baseUrl}}?foodType=Seafood&page=1&limit=20
+ 
+### คัดกรองสองเงื่อนไขพร้อมกัน
+GET {{baseUrl}}?province=ภูเก็ต&foodType=Seafood&page=1&limit=20
+ 
+### ค้นด้วยชื่อขึ้นต้น
+GET {{baseUrl}}?q=ครัว&page=1&limit=20
+ 
+### เฉพาะร้านที่เคยได้รางวัล
+GET {{baseUrl}}?michelinOnly=true&page=1&limit=20
+
+### ร้านที่เคยได้รางวัล พร้อมปีและระดับรางวัลทั้งหมดของแต่ละร้าน
+GET {{baseUrl}}/michelin
+    
+### ร้านหนึ่งแห่งพร้อมพื้นที่สามชั้น
+GET {{baseUrl}}/1
+ 
+### หน้าที่เกินจำนวนหน้าทั้งหมด  ผลที่คาดคือ 200 พร้อม data ว่าง
+GET {{baseUrl}}?page=99999&limit=20
+ 
+### เกินจำนวนสูงสุดต่อหน้า  ผลที่คาดคือ 400
+GET {{baseUrl}}?page=1&limit=5000
+ 
+### จังหวัดที่ไม่มีอยู่  ผลที่คาดคือ 200 พร้อม data ว่าง
+GET {{baseUrl}}?province=ไม่มีจังหวัดนี้&page=1&limit=20
+ 
+### michelinOnly ที่ไม่ใช่ true หรือ false  ผลที่คาดคือ 400
+GET {{baseUrl}}?michelinOnly=yes&page=1&limit=20
+ 
+### รหัสร้านที่ไม่มีอยู่  ผลที่คาดคือ 404
+GET {{baseUrl}}/999999
+ 
+### รหัสที่ไม่ใช่จำนวนเต็ม  ผลที่คาดคือ 400
+GET {{baseUrl}}/abc

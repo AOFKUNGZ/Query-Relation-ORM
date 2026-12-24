@@ -1,0 +1,227 @@
+@host = http://localhost:3000/v1
+# ------------------------------------------------------------------
+# GET /v1/menus — กรณีถูกต้อง
+# ------------------------------------------------------------------
+
+### 1) อ่านรายการทั้งหมด ใช้ค่าเริ่มต้น page=1, limit=10 → 200
+GET {{host}}/menus
+
+### 2) กรองด้วย category และ maxPrice พร้อมแบ่งหน้า (แปลงข้อความเป็นตัวเลข) → 200
+GET {{host}}/menus?category=rice&maxPrice=50&page=1&limit=2
+
+### 3) กรองร้านและราคาสูงสุดพร้อมกัน → 200
+GET {{host}}/menus?shop=ร้านป้าแดง&maxPrice=50
+
+# ------------------------------------------------------------------
+# GET /v1/menus — กรณีผิด (Query String)
+# ------------------------------------------------------------------
+
+### ผิด #1) category ไม่อยู่ในรายการ (z.enum) → 400
+GET {{host}}/menus?category=pizza
+
+### ผิด #2) maxPrice ติดลบ → 400
+GET {{host}}/menus?maxPrice=-5
+
+### ผิด #3) maxPrice ไม่ใช่ตัวเลข → 400
+GET {{host}}/menus?maxPrice=abc
+
+### ผิด #4) page น้อยกว่า 1 และ limit เกิน 50 → 400
+GET {{host}}/menus?page=0&limit=51
+
+# ------------------------------------------------------------------
+# GET /v1/menus/search
+# ------------------------------------------------------------------
+
+### 4) ค้นหาจากชื่ออาหารหรือชื่อร้าน → 200
+GET {{host}}/menus/search?q=ชา
+
+### ผิด #5) ไม่ระบุคำค้น q → 400
+GET {{host}}/menus/search
+
+# ------------------------------------------------------------------
+# GET /v1/menus/:id
+# ------------------------------------------------------------------
+
+### 5) อ่านรายตัว → 200
+GET {{host}}/menus/1
+
+### 6) ไม่พบรายการ → 404
+GET {{host}}/menus/99
+
+### 7) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+GET {{host}}/menus/abc
+
+# ------------------------------------------------------------------
+# POST /v1/menus
+# ------------------------------------------------------------------
+
+### 8) สร้างรายการใหม่ (name/shop มีช่องว่างหัวท้าย จะถูกตัดออก) → 201, id = 11
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "  ข้าวไข่เจียว  ",
+  "shop": " ร้านป้าแดง ",
+  "category": "rice",
+  "price": 40,
+  "spicyLevel": 0
+}
+
+### 9) สร้างเครื่องดื่มที่ spicyLevel 0 (ผ่านกฎ .refine) → 201
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "โกโก้เย็น",
+  "shop": "น้ำปั่นพี่นุ่น",
+  "category": "drink",
+  "price": 35,
+  "spicyLevel": 0
+}
+
+### ผิด #6) กฎข้ามเขตข้อมูล: category = drink แต่ spicyLevel > 0 → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "น้ำพริกเผาปั่น",
+  "shop": "น้ำปั่นพี่นุ่น",
+  "category": "drink",
+  "price": 40,
+  "spicyLevel": 3
+}
+
+### ผิด #7) กฎข้ามเขตข้อมูล: category = dessert แต่ spicyLevel > 0 → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ไอศกรีมพริก",
+  "shop": "ขนมหวานแม่ศรี",
+  "category": "dessert",
+  "price": 45,
+  "spicyLevel": 2
+}
+
+### ผิด #8) Mass Assignment: ส่ง id มาเอง → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "id": 999,
+  "name": "ข้าวหมูกระเทียม",
+  "shop": "ร้านป้าแดง",
+  "category": "rice",
+  "price": 50,
+  "spicyLevel": 0
+}
+
+### ผิด #9) name เป็นช่องว่างล้วน และ shop ยาวเกิน 60 อักขระ → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "   ",
+  "shop": "ร้านอาหารตามสั่งที่มีชื่อยาวมากเกินกว่าหกสิบอักขระแน่นอนเพื่อทดสอบกฎความยาว",
+  "category": "rice",
+  "price": 50,
+  "spicyLevel": 0
+}
+
+### ผิด #10) category ไม่อยู่ในรายการ และ price ต่ำกว่า 10 → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "พิซซ่า",
+  "shop": "ร้านป้าแดง",
+  "category": "pizza",
+  "price": 5,
+  "spicyLevel": 0
+}
+
+### ผิด #11) ชนิดข้อมูลผิด: price เป็นข้อความ, spicyLevel เกิน 5 → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ส้มตำไทย",
+  "shop": "ครัวคุณหมวย",
+  "category": "rice",
+  "price": "50",
+  "spicyLevel": 9
+}
+
+### ผิด #12) ขาดเขตข้อมูลที่จำเป็น (category, price, spicyLevel) → 400
+POST {{host}}/menus
+Content-Type: application/json
+
+{
+  "name": "ข้าวผัดกุ้ง",
+  "shop": "ครัวคุณหมวย"
+}
+
+# ------------------------------------------------------------------
+# PATCH /v1/menus/:id
+# ------------------------------------------------------------------
+
+### 10) แก้ราคาเมนูรหัส 1 → 200
+PATCH {{host}}/menus/1
+Content-Type: application/json
+
+{ "price": 55 }
+
+### 11) เปลี่ยนเมนูรหัส 3 เป็นของหวาน พร้อมตั้ง spicyLevel 0 → 200
+PATCH {{host}}/menus/3
+Content-Type: application/json
+
+{ "category": "dessert", "spicyLevel": 0 }
+
+### ผิด #13) Body ว่าง {} → 400
+PATCH {{host}}/menus/1
+Content-Type: application/json
+
+{}
+
+### ผิด #14) Mass Assignment: พยายามแก้ id → 400
+PATCH {{host}}/menus/1
+Content-Type: application/json
+
+{ "id": 50 }
+
+### ผิด #15) price เกิน 500 → 400
+PATCH {{host}}/menus/1
+Content-Type: application/json
+
+{ "price": 999 }
+
+### ผิด #16) กฎข้ามเขตข้อมูล: เปลี่ยนเมนูรหัส 4 (spicyLevel 4) เป็น drink → 400
+PATCH {{host}}/menus/4
+Content-Type: application/json
+
+{ "category": "drink" }
+
+### ผิด #17) กฎข้ามเขตข้อมูล: เพิ่มความเผ็ดให้ของหวานรหัส 9 → 400
+PATCH {{host}}/menus/9
+Content-Type: application/json
+
+{ "spicyLevel": 2 }
+
+### 12) แก้รายการที่ไม่มี → 404
+PATCH {{host}}/menus/99
+Content-Type: application/json
+
+{ "name": "เมนูผี" }
+
+# ------------------------------------------------------------------
+# DELETE /v1/menus/:id
+# ------------------------------------------------------------------
+
+### 13) ลบเมนูรหัส 11 (ที่สร้างในข้อ 8) → 204 ไม่มีเนื้อหา
+DELETE {{host}}/menus/11
+
+### 14) ลบรายการที่ไม่มี → 404
+DELETE {{host}}/menus/99
+
+### 15) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+DELETE {{host}}/menus/abc

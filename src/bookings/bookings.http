@@ -1,0 +1,247 @@
+@host = http://localhost:3000/v1
+
+# ==================================================================
+# API Contract: /v1/bookings (ตรวจข้อมูลด้วย ZodValidationPipe + Zod Schema)
+# ข้อผิดพลาดจาก @Body()/@Query() คืน 400 { statusCode, message, errors[] }
+# ข้อผิดพลาดจาก ParseIntPipe (:id) คงรูปแบบมาตรฐานของ NestJS
+# หมายเหตุ: ควรรันเรียงจากบนลงล่าง (ข้อ 8 สร้าง id 11 ที่ถูกลบในข้อ 13)
+# ==================================================================
+
+# ------------------------------------------------------------------
+# GET /v1/bookings — กรณีถูกต้อง
+# ------------------------------------------------------------------
+
+### 1) อ่านรายการทั้งหมด ใช้ค่าเริ่มต้น page=1, limit=10 → 200
+GET {{host}}/bookings
+
+### 2) อ่านหน้าแรก หน้าละ 3 รายการ (page/limit ถูกแปลงจากข้อความเป็นตัวเลข) → 200
+GET {{host}}/bookings?page=1&limit=3
+
+### 3) กรองด้วย room และ date พร้อมกัน → 200
+GET {{host}}/bookings?room=R301&date=2026-12-10
+
+# ------------------------------------------------------------------
+# GET /v1/bookings — กรณีผิด (Query String)
+# ------------------------------------------------------------------
+
+### ผิด #1) room ไม่อยู่ในรายการ (z.enum) → 400
+GET {{host}}/bookings?room=R999
+
+### ผิด #2) date ไม่ตรงรูปแบบ YYYY-MM-DD (ไม่ผ่าน .regex) → 400
+GET {{host}}/bookings?date=10-12-2026
+
+### ผิด #3) date ตรงรูปแบบแต่ไม่มีอยู่จริง (ไม่ผ่าน .refine) → 400
+GET {{host}}/bookings?date=2026-02-31
+
+### ผิด #4) page น้อยกว่า 1 และ limit เกิน 50 → 400
+GET {{host}}/bookings?page=0&limit=51
+
+# ------------------------------------------------------------------
+# GET /v1/bookings/search
+# ------------------------------------------------------------------
+
+### 4) ค้นหาจากชื่อผู้จอง (ไม่แยกตัวพิมพ์ใหญ่-เล็ก) → 200
+GET {{host}}/bookings/search?q=SOMCHAI
+
+### ผิด #5) ไม่ระบุคำค้น q → 400
+GET {{host}}/bookings/search
+
+# ------------------------------------------------------------------
+# GET /v1/bookings/:id
+# ------------------------------------------------------------------
+
+### 5) อ่านรายตัว → 200
+GET {{host}}/bookings/1
+
+### 6) ไม่พบรายการ → 404
+GET {{host}}/bookings/99
+
+### 7) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+GET {{host}}/bookings/abc
+
+# ------------------------------------------------------------------
+# POST /v1/bookings
+# ------------------------------------------------------------------
+
+### 8) สร้างรายการใหม่ (bookedBy มีช่องว่างหัวท้าย จะถูกตัดออก) → 201, id = 11
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "  สิรินทร์ ใจงาม  ",
+  "date": "2026-12-15",
+  "startHour": 10,
+  "hours": 2
+}
+
+### 9) วันที่ 29 ก.พ. ของปีอธิกสุรทิน และสิ้นสุดพอดี 20 นาฬิกา (16 + 4) → 201
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R402",
+  "bookedBy": "Alice Smith",
+  "date": "2028-02-29",
+  "startHour": 16,
+  "hours": 4
+}
+
+### ผิด #6) กฎข้ามเขตข้อมูล: startHour + hours = 21 เกิน 20 นาฬิกา → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "ธนกฤต วงศ์เรือง",
+  "date": "2026-12-15",
+  "startHour": 18,
+  "hours": 3
+}
+
+### ผิด #7) date ไม่มีอยู่จริงตามปฏิทิน (31 ก.พ.) → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สิรินทร์ ใจงาม",
+  "date": "2026-02-31",
+  "startHour": 10,
+  "hours": 2
+}
+
+### ผิด #8) date ไม่ตรงรูปแบบ YYYY-MM-DD → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สิรินทร์ ใจงาม",
+  "date": "15/12/2026",
+  "startHour": 10,
+  "hours": 2
+}
+
+### ผิด #9) Mass Assignment: ส่ง id มาเอง → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "id": 999,
+  "room": "R301",
+  "bookedBy": "อนุชา พรหมมา",
+  "date": "2026-12-16",
+  "startHour": 9,
+  "hours": 1
+}
+
+### ผิด #10) room ไม่อยู่ในรายการ และ bookedBy เป็นช่องว่างล้วน → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R999",
+  "bookedBy": "   ",
+  "date": "2026-12-15",
+  "startHour": 10,
+  "hours": 2
+}
+
+### ผิด #11) startHour นอกช่วง 8–18 และ hours เกิน 4 → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สิรินทร์ ใจงาม",
+  "date": "2026-12-15",
+  "startHour": 7,
+  "hours": 5
+}
+
+### ผิด #12) ชนิดข้อมูลผิด: startHour เป็นทศนิยม, hours เป็นข้อความ → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สิรินทร์ ใจงาม",
+  "date": "2026-12-15",
+  "startHour": 9.5,
+  "hours": "2"
+}
+
+### ผิด #13) ขาดเขตข้อมูลที่จำเป็น (date, startHour, hours) → 400
+POST {{host}}/bookings
+Content-Type: application/json
+
+{
+  "room": "R401",
+  "bookedBy": "สิรินทร์ ใจงาม"
+}
+
+# ------------------------------------------------------------------
+# PATCH /v1/bookings/:id
+# ------------------------------------------------------------------
+
+### 10) แก้จำนวนชั่วโมงของการจองรหัส 1 (9 + 3 = 12) → 200
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{ "hours": 3 }
+
+### 11) ย้ายการจองรหัส 3 ไปห้องอื่นและวันอื่น → 200
+PATCH {{host}}/bookings/3
+Content-Type: application/json
+
+{ "room": "R402", "date": "2026-12-20" }
+
+### ผิด #14) Body ว่าง {} → 400
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{}
+
+### ผิด #15) Mass Assignment: พยายามแก้ id → 400
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{ "id": 50 }
+
+### ผิด #16) startHour นอกช่วง → 400
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{ "startHour": 7 }
+
+### ผิด #17) กฎข้ามเขตข้อมูล: การจองรหัส 10 เริ่ม 18 นาฬิกา ขยายเป็น 4 ชั่วโมง (สิ้นสุด 22) → 400
+PATCH {{host}}/bookings/10
+Content-Type: application/json
+
+{ "hours": 4 }
+
+### ผิด #18) กฎข้ามเขตข้อมูล: ส่งทั้ง startHour และ hours ที่รวมแล้วเกิน 20 → 400
+PATCH {{host}}/bookings/1
+Content-Type: application/json
+
+{ "startHour": 17, "hours": 4 }
+
+### 12) แก้รายการที่ไม่มี → 404
+PATCH {{host}}/bookings/99
+Content-Type: application/json
+
+{ "hours": 1 }
+
+# ------------------------------------------------------------------
+# DELETE /v1/bookings/:id
+# ------------------------------------------------------------------
+
+### 13) ลบการจองรหัส 11 (ที่สร้างในข้อ 8) → 204 ไม่มีเนื้อหา
+DELETE {{host}}/bookings/11
+
+### 14) ลบรายการที่ไม่มี → 404
+DELETE {{host}}/bookings/99
+
+### 15) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+DELETE {{host}}/bookings/abc

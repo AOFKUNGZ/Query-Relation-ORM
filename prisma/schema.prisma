@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Region {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(50)
+
+  provinces Province[]
+
+  @@map("regions")
+}
+ 
+model Province {
+  id       Int    @id @default(autoincrement())
+  name     String @unique @db.VarChar(100)
+  regionId Int
+
+  region    Region     @relation(fields: [regionId], references: [id])
+  districts District[]
+
+  @@map("provinces")
+}
+
+model District {
+  id         Int    @id @default(autoincrement())
+  name       String @db.VarChar(100)
+  provinceId Int
+
+  province   Province     @relation(fields: [provinceId], references: [id])
+  restaurants Restaurant[]
+
+  @@map("districts")
+}
+
+model FoodType {
+  id   Int    @id @default(autoincrement())
+  name String @unique @db.VarChar(60)
+
+  restaurants RestaurantFoodType[]
+
+  @@map("food_types")
+}
+
+model Restaurant {
+  id            Int      @id @default(autoincrement())
+  tatPlaceId    String   @unique @db.VarChar(24)
+  nameTh        String   @db.VarChar(150)
+  nameEn        String?  @db.VarChar(150)
+  address       String?  @db.VarChar(255)
+  postcode      String?  @db.Char(5)
+  latitude      Decimal? @db.Decimal(9, 6)
+  longitude     Decimal? @db.Decimal(9, 6)
+  phone         String?  @db.VarChar(150)
+  email         String?  @db.VarChar(200)
+  website       String?  @db.VarChar(255)
+  facebook      String?  @db.VarChar(255)
+  highlight     String?  @db.VarChar(255)
+  recommendFood String?  @db.Text
+  openingNote   String?  @db.Text
+  acceptsCredit Boolean
+  acceptsCash   Boolean
+  districtId    Int
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+  district      District             @relation(fields: [districtId], references: [id])
+  foodTypes     RestaurantFoodType[]
+  michelinAwards MichelinAward[]
+
+  @@map("restaurants")
+}
+
+model RestaurantFoodType {
+  restaurantId Int
+  foodTypeId   Int
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+  foodType   FoodType   @relation(fields: [foodTypeId], references: [id])
+
+  @@id([restaurantId, foodTypeId])
+  @@map("restaurant_food_types")
+}
+
+model MichelinAward {
+  id           Int     @id @default(autoincrement())
+  restaurantId Int
+  year         Int     @db.SmallInt
+  level        String? @db.VarChar(20)
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id])
+
+  @@map("michelin_awards")
+}
+
+/*----------------------------------------------------------------------------------------------------------------------*/
+model Menu {
+  id         Int     @id @default(autoincrement())
+  name       String  @db.VarChar(120)
+  shop       String  @db.VarChar(60)
+  sku        String  @unique @db.VarChar(20)
+  category   String  @db.VarChar(30)
+  price      Decimal @db.Decimal(10, 2)
+  spicyLevel Int
+
+  @@map("menus")
+}
+
+/*------------------------------------------------------------------------------------------------------------------------------*/
+
+model Book {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(150)
+  author    String   @db.VarChar(100)
+  category  String   @db.VarChar(30)
+  price     Decimal  @db.Decimal(10, 2)
+  year      Int
+  isbn      String?  @unique @db.VarChar(17)
+  stock     Int      @default(0)
+  createdAt DateTime @default(now())
+
+ 
+  @@map("books")
+}

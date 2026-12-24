@@ -1,0 +1,222 @@
+@host = http://localhost:3000/v1
+
+# ==================================================================
+# API Contract: /v1/equipments (ตรวจข้อมูลด้วย ZodValidationPipe + Zod Schema)
+# ข้อผิดพลาดจาก @Body()/@Query() คืน 400 { statusCode, message, errors[] }
+# ข้อผิดพลาดจาก ParseIntPipe (:id) คงรูปแบบมาตรฐานของ NestJS
+# ==================================================================
+
+# ------------------------------------------------------------------
+# GET /v1/equipments — กรณีถูกต้อง
+# ------------------------------------------------------------------
+
+### 1) อ่านรายการทั้งหมด ใช้ค่าเริ่มต้น page=1, limit=10 → 200
+GET {{host}}/equipments
+
+### 2) กรองด้วย category พร้อมแบ่งหน้า (page/limit ถูกแปลงจากข้อความเป็นตัวเลข) → 200
+GET {{host}}/equipments?category=camera&page=1&limit=2
+
+### 3) กรองด้วย category และ status พร้อมกัน → 200
+GET {{host}}/equipments?category=laptop&status=repair
+
+# ------------------------------------------------------------------
+# GET /v1/equipments — กรณีผิด (Query String)
+# ------------------------------------------------------------------
+
+### ผิด #1) category ไม่อยู่ในรายการ (z.enum) → 400
+GET {{host}}/equipments?category=phone
+
+### ผิด #2) page น้อยกว่า 1 → 400
+GET {{host}}/equipments?page=0
+
+### ผิด #3) limit เกิน 50 → 400
+GET {{host}}/equipments?limit=51
+
+### ผิด #4) limit ไม่ใช่ตัวเลข → 400
+GET {{host}}/equipments?limit=ten
+
+# ------------------------------------------------------------------
+# GET /v1/equipments/search
+# ------------------------------------------------------------------
+
+### 4) ค้นหาจากชื่อ ไม่แยกตัวพิมพ์ใหญ่เล็ก → 200
+GET {{host}}/equipments/search?q=PROJECTOR
+
+### ผิด #5) ไม่ระบุคำค้น q → 400
+GET {{host}}/equipments/search
+
+# ------------------------------------------------------------------
+# GET /v1/equipments/:id
+# ------------------------------------------------------------------
+
+### 5) อ่านรายตัว → 200
+GET {{host}}/equipments/1
+
+### 6) ไม่พบรายการ → 404
+GET {{host}}/equipments/99
+
+### 7) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+GET {{host}}/equipments/abc
+
+# ------------------------------------------------------------------
+# POST /v1/equipments
+# ------------------------------------------------------------------
+
+### 8) สร้างรายการใหม่ (name มีช่องว่างหัวท้าย จะถูกตัดออก) → 201, id = 11
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "  Raspberry Pi Camera Module 3  ",
+  "category": "camera",
+  "status": "available",
+  "pricePerDay": 50,
+  "year": 2566
+}
+
+### 9) สร้างอุปกรณ์สถานะ repair ที่ราคา 0 (ผ่านกฎ .refine) → 201
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Arduino Uno R4",
+  "category": "sensor",
+  "status": "repair",
+  "pricePerDay": 0,
+  "year": 2567
+}
+
+### ผิด #6) กฎข้ามเขตข้อมูล: status = repair แต่ pricePerDay > 0 → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Nikon Z6 II",
+  "category": "camera",
+  "status": "repair",
+  "pricePerDay": 700,
+  "year": 2564
+}
+
+### ผิด #7) Mass Assignment: ส่ง id มาเอง → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "id": 999,
+  "name": "iPad Air",
+  "category": "laptop",
+  "status": "available",
+  "pricePerDay": 300,
+  "year": 2566
+}
+
+### ผิด #8) name เป็นช่องว่างล้วน (หลัง trim ยาว 0) และ year น้อยกว่า 2550 → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "   ",
+  "category": "laptop",
+  "status": "available",
+  "pricePerDay": 100,
+  "year": 2549
+}
+
+### ผิด #9) category ไม่อยู่ในรายการ และ pricePerDay เกิน 5000 → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "DJI Mini 4 Pro",
+  "category": "drone",
+  "status": "available",
+  "pricePerDay": 9000,
+  "year": 2567
+}
+
+### ผิด #10) ชนิดข้อมูลผิด: pricePerDay เป็นข้อความ, year เป็นทศนิยม → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Logitech C920",
+  "category": "camera",
+  "status": "available",
+  "pricePerDay": "50",
+  "year": 2565.5
+}
+
+### ผิด #11) ขาดเขตข้อมูลที่จำเป็น (status, pricePerDay, year) → 400
+POST {{host}}/equipments
+Content-Type: application/json
+
+{
+  "name": "Sony ZV-E10",
+  "category": "camera"
+}
+
+# ------------------------------------------------------------------
+# PATCH /v1/equipments/:id
+# ------------------------------------------------------------------
+
+### 10) แก้สถานะอุปกรณ์รหัส 3 → 200
+PATCH {{host}}/equipments/3
+Content-Type: application/json
+
+{ "status": "borrowed" }
+
+### 11) ส่งเข้าซ่อมพร้อมตั้งราคาเป็น 0 → 200
+PATCH {{host}}/equipments/2
+Content-Type: application/json
+
+{ "status": "repair", "pricePerDay": 0 }
+
+### ผิด #12) Body ว่าง {} → 400
+PATCH {{host}}/equipments/3
+Content-Type: application/json
+
+{}
+
+### ผิด #13) Mass Assignment: พยายามแก้ id → 400
+PATCH {{host}}/equipments/3
+Content-Type: application/json
+
+{ "id": 50 }
+
+### ผิด #14) status ไม่อยู่ในรายการ → 400
+PATCH {{host}}/equipments/3
+Content-Type: application/json
+
+{ "status": "lost" }
+
+### ผิด #15) กฎข้ามเขตข้อมูล: ส่ง status = repair กับอุปกรณ์รหัส 1 ที่ราคา 800 → 400
+PATCH {{host}}/equipments/1
+Content-Type: application/json
+
+{ "status": "repair" }
+
+### ผิด #16) กฎข้ามเขตข้อมูล: ตั้งราคาให้อุปกรณ์รหัส 4 ที่กำลังซ่อม → 400
+PATCH {{host}}/equipments/4
+Content-Type: application/json
+
+{ "pricePerDay": 200 }
+
+### 12) แก้รายการที่ไม่มี → 404
+PATCH {{host}}/equipments/99
+Content-Type: application/json
+
+{ "name": "Ghost" }
+
+# ------------------------------------------------------------------
+# DELETE /v1/equipments/:id
+# ------------------------------------------------------------------
+
+### 13) ลบอุปกรณ์รหัส 11 (ที่สร้างในข้อ 8) → 204 ไม่มีเนื้อหา
+DELETE {{host}}/equipments/11
+
+### 14) ลบรายการที่ไม่มี → 404
+DELETE {{host}}/equipments/99
+
+### 15) id ไม่ใช่ตัวเลข → 400 (รูปแบบมาตรฐานของ ParseIntPipe)
+DELETE {{host}}/equipments/abc
